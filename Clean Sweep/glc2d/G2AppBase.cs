@@ -1,4 +1,4 @@
-﻿// -------------------------------------------------------------------------------------------------------------------------------------------------------------
+// -------------------------------------------------------------------------------------------------------------------------------------------------------------
 // Author: 3dapi (https://github.com/3dapi)
 // -------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -26,8 +26,13 @@ abstract class G2AppBase : IDisposable
 	public double DeltaTime { get; private set; }
 	public double TotalTime { get; private set; }
 
-	public float ScaleX => (float)_mainForm.ClientSize.Width / ScreenSize.Width;
-	public float ScaleY => (float)_mainForm.ClientSize.Height / ScreenSize.Height;
+	public float ScaleX => Math.Max(.001f, Math.Min(
+        (float)_mainForm.ClientSize.Width / ScreenSize.Width,
+        (float)_mainForm.ClientSize.Height / ScreenSize.Height));
+    internal System.Numerics.Vector2 ViewOffset => new(
+        (_mainForm.ClientSize.Width - ScreenSize.Width * ScaleX) / 2,
+        (_mainForm.ClientSize.Height - ScreenSize.Height * ScaleX) / 2);
+	public float ScaleY => ScaleX;
 
 	public static float ScreenScaleX => Instance?.ScaleX ?? throw new InvalidOperationException("ScreenScaleX::G2AppBase instance is not initialized.");
 	public static float ScreenScaleY => Instance?.ScaleY ?? throw new InvalidOperationException("ScreenScaleY::G2AppBase instance is not initialized.");
@@ -120,7 +125,7 @@ abstract class G2AppBase : IDisposable
 			ToggleFullscreen();
 		}
 		Update2D();
-		Render2D();
+		if (!_mainForm.IsDisposed) Render2D();
 	}
 
 	private void UpdateTime()
@@ -139,12 +144,16 @@ abstract class G2AppBase : IDisposable
 	private void Render2D()
 	{
 		ID2D1HwndRenderTarget renderTarget = _graphics.RenderTarget;
-		renderTarget.Transform = System.Numerics.Matrix3x2.CreateScale(ScreenScaleX, ScreenScaleY);
 		renderTarget.BeginDraw();
+		renderTarget.Clear(new Color4(.02f, .035f, .05f, 1));
+		renderTarget.Transform = System.Numerics.Matrix3x2.CreateScale(ScaleX)
+			* System.Numerics.Matrix3x2.CreateTranslation(ViewOffset);
+		renderTarget.PushAxisAlignedClip(
+			new Vortice.Mathematics.Rect(0, 0, ScreenSize.Width, ScreenSize.Height),
+			AntialiasMode.Aliased);
 		renderTarget.Clear(ClearColor);
-
 		Render();
-
+		renderTarget.PopAxisAlignedClip();
 		renderTarget.EndDraw();
 	}
 
